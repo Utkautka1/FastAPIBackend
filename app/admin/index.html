@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Admin Panel v2</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+    <script>if (localStorage.getItem('darkMode') === 'true') document.documentElement.classList.add('dark-mode');</script>
+</head>
+<body>
+    <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+    
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fas fa-shield-halved"></i> ADMIN</h2>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a onclick="showView('dashboard')" id="nav-dashboard" class="active"><i class="fas fa-home"></i> Дашборд</a></li>
+            <li><a onclick="showView('users')" id="nav-users"><i class="fas fa-users"></i> Пользователи</a></li>
+            <li><a onclick="showView('analytics')" id="nav-analytics"><i class="fas fa-chart-pie"></i> Аналитика</a></li>
+            <li><a onclick="showView('audit')" id="nav-audit"><i class="fas fa-list-check"></i> Аудит</a></li>
+            <li><a onclick="showView('settings')" id="nav-settings"><i class="fas fa-cog"></i> Настройки</a></li>
+            <li><a onclick="showView('profile')" id="nav-profile"><i class="fas fa-user-circle"></i> Профиль</a></li>
+            <li><a onclick="showView('terminal')" id="nav-terminal"><i class="fas fa-terminal"></i> Терминал</a></li>
+            <li><a onclick="showView('ai')" id="nav-ai"><i class="fas fa-robot"></i> AI Помощник</a></li>
+        </ul>
+        <div style="margin-top: auto; padding: 16px; border-top: 1px solid var(--border);">
+            <a onclick="logout()" style="color: #ef4444; cursor: pointer;"><i class="fas fa-sign-out-alt"></i> Выход</a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="header">
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <input type="text" id="global-search" placeholder="Поиск..." class="search-input">
+                <div id="ws-status" title="WebSocket" style="width: 8px; height: 8px; border-radius: 50%; background: #94a3b8;"></div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <!-- Notifications Bell -->
+                <div class="notification-bell" onclick="toggleNotifications()">
+                    <i class="fas fa-bell"></i>
+                    <span id="notif-badge" class="notif-badge" style="display: none;">0</span>
+                </div>
+                <div id="notifications-dropdown" class="notifications-dropdown" style="display: none;">
+                    <div class="notif-header">Уведомления <a onclick="markAllRead()">Прочитать все</a></div>
+                    <div id="notif-list"></div>
+                </div>
+                <button onclick="toggleDarkMode()" class="btn btn-icon"><i class="fas fa-moon"></i></button>
+                <div id="user-info" style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="showView('profile')">
+                    <span id="header-nickname">Admin</span>
+                    <img id="header-avatar" src="https://ui-avatars.com/api/?name=A&background=6366f1&color=fff" class="header-avatar">
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Dashboard -->
+        <div id="view-dashboard" class="view active">
+            <div class="view-header"><h1>Дашборд</h1></div>
+            <div class="stats-grid">
+                <div class="stat-card"><h3><i class="fas fa-users"></i> Всего</h3><p class="stat-value" id="dash-totalUsers">0</p></div>
+                <div class="stat-card"><h3><i class="fas fa-user-plus"></i> Сегодня</h3><p class="stat-value" id="dash-usersToday">0</p></div>
+                <div class="stat-card"><h3><i class="fas fa-calendar-week"></i> Неделя</h3><p class="stat-value" id="dash-usersWeek">0</p></div>
+                <div class="stat-card"><h3><i class="fas fa-ban"></i> Заблокировано</h3><p class="stat-value" id="dash-blocked">0</p></div>
+            </div>
+            <div class="content-card"><h2>Регистрации (30 дней)</h2><div style="height:300px;"><canvas id="dash-mainChart"></canvas></div></div>
+        </div>
+
+        <!-- View: Users -->
+        <div id="view-users" class="view">
+            <div class="view-header">
+                <h1>Пользователи <span id="users-total-badge" class="badge">0</span></h1>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="downloadTemplate()"><i class="fas fa-download"></i> Шаблон</button>
+                    <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()"><i class="fas fa-upload"></i> Импорт</button>
+                    <input type="file" id="import-file" accept=".csv" style="display:none" onchange="importUsers(this)">
+                    <button class="btn btn-secondary" onclick="exportUsers()"><i class="fas fa-file-export"></i> Экспорт</button>
+                    <button class="btn btn-primary" onclick="openCreateModal()"><i class="fas fa-user-plus"></i> Добавить</button>
+                </div>
+            </div>
+            <div class="content-card">
+                <!-- Filters -->
+                <div class="filters-bar">
+                    <select id="filter-role" onchange="loadUsers()">
+                        <option value="">Все роли</option>
+                        <option value="user">User</option>
+                        <option value="admin">Admin</option>
+                        <option value="moderator">Moderator</option>
+                    </select>
+                    <select id="filter-blocked" onchange="loadUsers()">
+                        <option value="">Все статусы</option>
+                        <option value="false">Активные</option>
+                        <option value="true">Заблокированы</option>
+                    </select>
+                    <input type="date" id="filter-date-from" onchange="loadUsers()" title="Дата от">
+                    <input type="date" id="filter-date-to" onchange="loadUsers()" title="Дата до">
+                    <select id="sort-field" onchange="loadUsers()">
+                        <option value="created_at">По дате</option>
+                        <option value="nickname">По нику</option>
+                        <option value="email">По email</option>
+                        <option value="last_login">По входу</option>
+                    </select>
+                    <select id="sort-order" onchange="loadUsers()">
+                        <option value="desc">↓</option>
+                        <option value="asc">↑</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="clearFilters()"><i class="fas fa-times"></i></button>
+                </div>
+                <!-- Bulk Actions -->
+                <div id="bulk-actions" class="bulk-actions" style="display:none;">
+                    <span id="selected-count">0 выбрано</span>
+                    <button class="btn btn-secondary btn-sm" onclick="bulkChangeRole()"><i class="fas fa-user-tag"></i> Роль</button>
+                    <button class="btn btn-secondary btn-sm" onclick="bulkBlock(true)"><i class="fas fa-ban"></i> Блок</button>
+                    <button class="btn btn-secondary btn-sm" onclick="bulkBlock(false)"><i class="fas fa-check"></i> Разблок</button>
+                    <button class="btn btn-danger btn-sm" onclick="bulkDelete()"><i class="fas fa-trash"></i> Удалить</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="select-all" onchange="toggleSelectAll(this)"></th>
+                            <th>Фото</th>
+                            <th>Никнейм</th>
+                            <th>Email</th>
+                            <th>Роль</th>
+                            <th>Статус</th>
+                            <th>Дата</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-table-body"></tbody>
+                </table>
+                <div class="pagination-wrapper">
+                    <div id="pagination-info">Страница 1 из 1</div>
+                    <div id="pagination"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Analytics -->
+        <div id="view-analytics" class="view">
+            <div class="view-header"><h1>Аналитика</h1></div>
+            <div class="stats-grid">
+                <div class="stat-card"><h3><i class="fas fa-user-shield"></i> Админы</h3><p class="stat-value" id="ana-adminCount">0</p></div>
+                <div class="stat-card"><h3><i class="fas fa-user"></i> Юзеры</h3><p class="stat-value" id="ana-userCount">0</p></div>
+                <div class="stat-card"><h3><i class="fas fa-bolt"></i> Пик</h3><p class="stat-value" id="ana-peakHour">-</p></div>
+                <div class="stat-card"><h3><i class="fas fa-chart-line"></i> Рост</h3><p class="stat-value" id="ana-growth">0%</p></div>
+            </div>
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;">
+                <div class="content-card"><h2>Тренд</h2><div style="height:250px;"><canvas id="ana-mainChart"></canvas></div></div>
+                <div class="content-card"><h2>Роли</h2><div style="height:250px;"><canvas id="ana-roleChart"></canvas></div></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="content-card"><h2>По дням</h2><div style="height:200px;"><canvas id="ana-weekdayChart"></canvas></div></div>
+                <div class="content-card"><h2>По часам</h2><div style="height:200px;"><canvas id="ana-hourChart"></canvas></div></div>
+            </div>
+        </div>
+
+        <!-- View: Audit -->
+        <div id="view-audit" class="view">
+            <div class="view-header"><h1>Журнал аудита</h1><button class="btn btn-secondary" onclick="loadAudit()"><i class="fas fa-sync"></i></button></div>
+            <div class="content-card">
+                <table class="data-table"><thead><tr><th>Дата</th><th>Действие</th><th>Детали</th><th>IP</th></tr></thead><tbody id="audit-table-body"></tbody></table>
+            </div>
+        </div>
+
+        <!-- View: Settings -->
+        <div id="view-settings" class="view">
+            <div class="view-header"><h1>Настройки</h1></div>
+            <div class="settings-grid">
+                <!-- Уведомления -->
+                <div class="content-card">
+                    <h2><i class="fas fa-bell"></i> Уведомления</h2>
+                    <div class="form-group toggle-group">
+                        <label>Включить уведомления</label>
+                        <input type="checkbox" id="set-notifications">
+                    </div>
+                    <div class="form-group toggle-group">
+                        <label>Email уведомления</label>
+                        <input type="checkbox" id="set-email-notif">
+                    </div>
+                </div>
+                <!-- Интерфейс -->
+                <div class="content-card">
+                    <h2><i class="fas fa-palette"></i> Интерфейс</h2>
+                    <div class="form-group"><label>Тема</label>
+                        <select id="set-theme" onchange="applyTheme(this.value)">
+                            <option value="light">Светлая</option>
+                            <option value="dark">Тёмная</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Элементов на странице</label>
+                        <select id="set-per-page">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- AI -->
+                <div class="content-card">
+                    <h2><i class="fas fa-robot"></i> AI Помощник</h2>
+                    <div class="form-group"><label>OpenAI API Key</label><input type="password" id="set-openai-key" placeholder="sk-..."></div>
+                    <div class="form-group toggle-group">
+                        <label>Включить AI</label>
+                        <input type="checkbox" id="set-ai-enabled">
+                    </div>
+                </div>
+                <!-- Безопасность -->
+                <div class="content-card">
+                    <h2><i class="fas fa-shield-alt"></i> Безопасность</h2>
+                    <div class="form-group"><label>Таймаут сессии (мин)</label><input type="number" id="set-session-timeout" value="30"></div>
+                    <div class="form-group"><label>Макс. попыток входа</label><input type="number" id="set-max-login" value="5"></div>
+                    <div class="form-group toggle-group">
+                        <label>Разрешить регистрацию</label>
+                        <input type="checkbox" id="set-allow-reg">
+                    </div>
+                </div>
+                <!-- Бэкапы -->
+                <div class="content-card">
+                    <h2><i class="fas fa-database"></i> Бэкапы</h2>
+                    <button class="btn btn-primary" onclick="createBackup()"><i class="fas fa-plus"></i> Создать бэкап</button>
+                    <div id="backups-list" style="margin-top:16px;max-height:200px;overflow-y:auto;"></div>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="saveSettings()" style="margin-top:16px;"><i class="fas fa-save"></i> Сохранить настройки</button>
+        </div>
+
+        <!-- View: Profile -->
+        <div id="view-profile" class="view">
+            <div class="view-header"><h1>Мой профиль</h1></div>
+            <div class="profile-grid">
+                <div class="content-card profile-card">
+                    <div class="profile-avatar-wrapper">
+                        <img id="profile-avatar" src="https://ui-avatars.com/api/?name=A&size=128&background=6366f1&color=fff">
+                        <button class="avatar-edit-btn" onclick="openAvatarModal(currentAdminId, headerNickname)"><i class="fas fa-camera"></i></button>
+                    </div>
+                    <h2 id="profile-nickname">Admin</h2>
+                    <p id="profile-email">admin@admin.com</p>
+                    <p id="profile-role" class="role-badge admin">admin</p>
+                </div>
+                <div class="content-card">
+                    <h2>Редактировать профиль</h2>
+                    <div class="form-group"><label>Никнейм</label><input type="text" id="profile-edit-nickname"></div>
+                    <div class="form-group"><label>Email</label><input type="email" id="profile-edit-email"></div>
+                    <button class="btn btn-primary" onclick="updateProfile()"><i class="fas fa-save"></i> Сохранить</button>
+                </div>
+                <div class="content-card">
+                    <h2>Сменить пароль</h2>
+                    <div class="form-group"><label>Текущий пароль</label><input type="password" id="current-password"></div>
+                    <div class="form-group"><label>Новый пароль</label><input type="password" id="new-password"></div>
+                    <div class="form-group"><label>Подтверждение</label><input type="password" id="confirm-password"></div>
+                    <button class="btn btn-primary" onclick="changePassword()"><i class="fas fa-key"></i> Сменить</button>
+                </div>
+                <div class="content-card">
+                    <h2>2FA</h2>
+                    <div id="2fa-status">Загрузка...</div>
+                    <button id="2fa-toggle-btn" class="btn btn-secondary" onclick="toggle2FA()">Включить</button>
+                    <div id="2fa-setup" style="display:none;">
+                        <p style="margin-top:12px;">Отсканируйте QR-код:</p>
+                        <div id="2fa-qr" style="margin:12px 0;"></div>
+                        <input type="text" id="2fa-code" placeholder="Введите код из приложения" style="margin-bottom:8px;">
+                        <button class="btn btn-primary" onclick="verify2FA()">Подтвердить</button>
+                    </div>
+                </div>
+                <div class="content-card" style="grid-column: span 2;">
+                    <h2>История входов</h2>
+                    <table class="data-table"><thead><tr><th>Дата</th><th>Действие</th><th>IP</th></tr></thead><tbody id="login-history"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Terminal -->
+        <div id="view-terminal" class="view">
+            <div class="view-header"><h1>Командная строка</h1></div>
+            <div class="content-card terminal-wrapper">
+                <div id="terminal-output" class="terminal-output">
+                    <div class="terminal-line">Добро пожаловать в Admin Terminal v1.0</div>
+                    <div class="terminal-line">Введите 'help' для списка команд</div>
+                </div>
+                <div class="terminal-input-wrapper">
+                    <span class="terminal-prompt">&gt;</span>
+                    <input type="text" id="terminal-input" class="terminal-input" placeholder="Введите команду..." onkeypress="handleTerminalInput(event)">
+                </div>
+            </div>
+        </div>
+
+        <!-- View: AI Assistant -->
+        <div id="view-ai" class="view">
+            <div class="view-header"><h1>AI Помощник</h1></div>
+            <div class="content-card ai-wrapper">
+                <div id="ai-chat" class="ai-chat">
+                    <div class="ai-message bot">Привет! Я AI-помощник. Могу помочь с анализом данных, отчётами или ответить на вопросы об админ-панели.</div>
+                </div>
+                <div class="ai-input-wrapper">
+                    <input type="text" id="ai-input" class="ai-input" placeholder="Спросите что-нибудь...">
+                    <button class="btn btn-primary" onclick="sendAIMessage()"><i class="fas fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="user-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title">Пользователь</h2>
+            <form id="user-form" onsubmit="handleUserSubmit(event)">
+                <div class="form-group" id="new-user-avatar-field" style="text-align:center;">
+                    <label>Аватар</label>
+                    <input type="file" id="new-user-avatar" accept="image/*" style="display:none;">
+                    <div id="new-user-avatar-zone" onclick="document.getElementById('new-user-avatar').click()" class="avatar-upload-zone">
+                        <i id="new-user-avatar-icon" class="fas fa-user-plus"></i>
+                        <img id="new-user-avatar-preview" src="" style="display:none;">
+                    </div>
+                </div>
+                <div class="form-group"><label>Никнейм</label><input type="text" id="user-nickname" required></div>
+                <div class="form-group"><label>Email</label><input type="email" id="user-email" required></div>
+                <div class="form-group" id="pass-field"><label>Пароль</label><input type="password" id="user-password"></div>
+                <div class="form-group"><label>Роль</label><select id="user-role"><option value="user">User</option><option value="moderator">Moderator</option><option value="admin">Admin</option></select></div>
+                <div style="display:flex;gap:8px;margin-top:16px;">
+                    <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeModal()">Отмена</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1;">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Avatar Modal -->
+    <div id="avatar-modal" class="modal">
+        <div class="modal-content" style="max-width:360px;">
+            <h2>Изменить аватар</h2>
+            <p id="avatar-user-name" class="text-muted"></p>
+            <input type="file" id="avatar-file" accept="image/*" style="display:none;">
+            <div id="avatar-drop-zone" class="avatar-drop-zone">
+                <div id="avatar-placeholder"><i class="fas fa-cloud-upload-alt"></i><p>Нажмите или перетащите</p></div>
+                <img id="avatar-preview" src="" style="display:none;">
+            </div>
+            <p class="text-muted text-center">PNG, JPG, GIF до 2 МБ</p>
+            <div id="avatar-error" class="error-text"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" style="flex:1;" onclick="closeAvatarModal()">Отмена</button>
+                <button id="avatar-save-btn" class="btn btn-primary" style="flex:1;" onclick="saveAvatar()" disabled>Загрузить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Block Modal -->
+    <div id="block-modal" class="modal">
+        <div class="modal-content" style="max-width:360px;">
+            <h2>Заблокировать пользователя</h2>
+            <div class="form-group"><label>Причина</label><input type="text" id="block-reason" placeholder="Необязательно"></div>
+            <div class="form-group"><label>Дней (пусто = навсегда)</label><input type="number" id="block-days" placeholder="Навсегда"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" style="flex:1;" onclick="closeBlockModal()">Отмена</button>
+                <button class="btn btn-danger" style="flex:1;" onclick="confirmBlock()">Заблокировать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Role Modal -->
+    <div id="role-modal" class="modal">
+        <div class="modal-content" style="max-width:300px;">
+            <h2>Изменить роль</h2>
+            <select id="bulk-role-select" class="form-control">
+                <option value="user">User</option>
+                <option value="moderator">Moderator</option>
+                <option value="admin">Admin</option>
+            </select>
+            <div style="display:flex;gap:8px;margin-top:16px;">
+                <button class="btn btn-secondary" style="flex:1;" onclick="closeRoleModal()">Отмена</button>
+                <button class="btn btn-primary" style="flex:1;" onclick="confirmBulkRole()">Применить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="auth.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
